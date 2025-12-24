@@ -1,20 +1,50 @@
 package ltweb.config;
 
 import ltweb.service.impl.UserDetailsServiceImpl;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 @Configuration
+@EnableWebSecurity
+@EnableMethodSecurity
 public class SecurityConfig {
+
+    @Autowired
+    private JwtAuthFilter authFilter; // Inject Filter xử lý JWT
 
     @Bean
     public UserDetailsService userDetailsService() {
         return new UserDetailsServiceImpl();
+    }
+
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        http
+            .csrf(csrf -> csrf.disable()) // Tắt CSRF
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers("/ws/**", "/chat", "/login", "/register", "/new", "/welcome").permitAll() // Cho phép WebSocket và Chat không cần login
+                .requestMatchers("/auth/user/**").authenticated()
+                .requestMatchers("/auth/admin/**").hasAuthority("ADMIN") 
+                .anyRequest().authenticated() // Các request còn lại phải đăng nhập
+            )
+            .sessionManagement(sess -> sess
+                .sessionCreationPolicy(SessionCreationPolicy.STATELESS) // Không dùng Session (vì dùng JWT)
+            )
+            .addFilterBefore(authFilter, UsernamePasswordAuthenticationFilter.class); // Thêm filter JWT trước filter đăng nhập
+
+        return http.build();
     }
 
     @Bean
@@ -23,31 +53,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        http
-            .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/").hasAnyAuthority("USER", "ADMIN", "EDITOR", "CREATOR")
-                .requestMatchers("/new").hasAnyAuthority("ADMIN", "CREATOR")
-                .requestMatchers("/edit/**").hasAnyAuthority("ADMIN", "EDITOR")
-                .requestMatchers("/delete/**").hasAuthority("ADMIN")
-                .requestMatchers("/login", "/403").permitAll()
-                .anyRequest().authenticated()
-            )
-            .formLogin(login -> login
-                .loginPage("/login")
-                .loginProcessingUrl("/login")
-                .permitAll()
-                .defaultSuccessUrl("/", true)
-                .failureUrl("/login?error=true")
-            )
-            .logout(logout -> logout
-                .logoutUrl("/logout")
-                .logoutSuccessUrl("/login")
-                .permitAll()
-            )
-            .exceptionHandling(eh -> eh.accessDeniedPage("/403"))
-            .csrf(csrf -> csrf.disable());
-
-        return http.build();
+    public AuthenticationManager authenticationManager(AuthenticationConfiguration config) throws Exception {
+        return config.getAuthenticationManager();
     }
 }

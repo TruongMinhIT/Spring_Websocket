@@ -28,7 +28,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
         String authHeader = request.getHeader("Authorization");
-        Stringtoken = null;
+        String token = null;
         String username = null;
 
         // 1. Kiểm tra header Authorization có chứa Bearer Token không

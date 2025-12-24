@@ -15,4 +15,8 @@ public class AuthController {
     public String home() {
         return "home";
     }
+    @GetMapping("/chat")
+    public String chat() {
+        return "chat"; // trả về chat.html
+    }
 }
